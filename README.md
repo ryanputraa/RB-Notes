@@ -1,7 +1,7 @@
 <div align="center">
   <img src="assets/logo.svg" alt="RB Notes" width="80" height="80" />
   <h1>RB Notes</h1>
-  <p><strong>v0.1.0-alpha</strong> — A floating desktop notes widget for Windows 11</p>
+  <p><strong>v0.1.1-alpha</strong> — A floating desktop notes widget for Windows 11</p>
   <p><a href="https://www.ryanbudianto.com/projects/hobby/rb-notes">Read why I built this →</a></p>
 </div>
 
@@ -52,7 +52,7 @@ npm install
 npm run dist:win
 ```
 
-Output: `dist/squirrel-windows/RB Notes Setup 0.1.0-alpha.exe`
+Output: `dist/squirrel-windows/RB Notes Setup 0.1.1-alpha.exe`
 
 > **Note:** Run the built `.exe` rather than `npm run dev` due to a Windows/Electron module resolution quirk in dev mode.
 

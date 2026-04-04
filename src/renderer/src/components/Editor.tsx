@@ -24,16 +24,19 @@ export default function Editor({ note, theme, onContentChange }: Props): JSX.Ele
     onContentChange(editorRef.current.innerHTML)
   }, [onContentChange])
 
-  // Strip inline font-size/font-family from pasted content so CSS vars apply
+  // Strip ALL inline styles and font tags from pasted content.
+  // Without this, pasting from the web/Word brings color:black which is
+  // unreadable in dark mode. Bold/italic survive because they use <strong>/<em>.
   const handlePaste = useCallback((e: React.ClipboardEvent<HTMLDivElement>): void => {
     e.preventDefault()
     const html = e.clipboardData.getData('text/html')
     const text = e.clipboardData.getData('text/plain')
     if (html) {
       const clean = html
-        .replace(/font-size\s*:[^;}"']+[;}"']?/gi, '')
-        .replace(/font-family\s*:[^;}"']+[;}"']?/gi, '')
-        .replace(/line-height\s*:[^;}"']+[;}"']?/gi, '')
+        .replace(/\s*style="[^"]*"/gi, '')
+        .replace(/\s*style='[^']*'/gi, '')
+        .replace(/<font[^>]*>/gi, '')
+        .replace(/<\/font>/gi, '')
       document.execCommand('insertHTML', false, clean)
     } else {
       document.execCommand('insertText', false, text)
@@ -280,11 +283,14 @@ function makeTodoEl(text: string, checked = false): HTMLElement {
   check.type = 'checkbox'
   check.className = 'todo-check'
   check.checked = checked
+  // Atomic in the selection model — cursor skips over it cleanly
+  check.contentEditable = 'false'
 
   const span = document.createElement('span')
   span.className = 'todo-text'
-  span.contentEditable = 'true'
-  span.textContent = text
+  // NO contentEditable here — inherits from the parent editor div.
+  // Nested contenteditable breaks cursor, selection, arrow keys, and Enter.
+  if (text) span.textContent = text
 
   div.appendChild(check)
   div.appendChild(span)
@@ -300,28 +306,6 @@ function attachTodoListeners(
     if (cb2._bound) return
     cb2._bound = true
     cb.addEventListener('change', () => onContentChange(container.innerHTML))
-  })
-  // Clicking anywhere on the todo line (right of text) focuses the text span
-  container.querySelectorAll<HTMLElement>('.todo-line').forEach((line) => {
-    const line2 = line as HTMLElement & { _clickBound?: boolean }
-    if (line2._clickBound) return
-    line2._clickBound = true
-    line.addEventListener('click', (e) => {
-      const target = e.target as HTMLElement
-      if (target.classList.contains('todo-line')) {
-        const span = line.querySelector<HTMLElement>('.todo-text')
-        if (span) {
-          span.focus()
-          // Move cursor to end
-          const range = document.createRange()
-          range.selectNodeContents(span)
-          range.collapse(false)
-          const sel = window.getSelection()
-          sel?.removeAllRanges()
-          sel?.addRange(range)
-        }
-      }
-    })
   })
 }
 
