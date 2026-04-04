@@ -1,0 +1,34 @@
+{
+  "name": "rb-notes",
+  "version": "0.1.0-alpha",
+  "description": "RB Notes - Clean desktop notes widget",
+  "main": "out/main/index.js",
+  "author": "Ryan Budianto <ryanpbudianto@gmail.com>",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "predist:win": "node -e \"const fs=require('fs');try{fs.rmSync('dist',{recursive:true,force:true})}catch(e){}\"",
+    "dist:win": "npm run build && electron-builder --win squirrel --publish never && node -e \"const fs=require('fs'),v=require('./package.json').version;try{fs.renameSync('dist/squirrel-windows/rb-notes Setup '+v+'.exe','dist/squirrel-windows/RB Notes Setup '+v+'.exe')}catch(e){}\"",
+    "dist:win:portable": "npm run build && electron-builder --win portable --publish never",
+    "run:installer": "start \"\" \"dist\\squirrel-windows\\RB Notes Setup 0.1.0-alpha.exe\""
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@electron-toolkit/tsconfig": "^1.0.1",
+    "@types/node": "^20.11.5",
+    "@types/react": "^18.2.48",
+    "@types/react-dom": "^18.2.18",
+    "@vitejs/plugin-react": "^4.3.1",
+    "autoprefixer": "^10.4.17",
+    "electron": "41.1.0",
+    "electron-builder": "^24.9.1",
+    "electron-vite": "2.0.0",
+    "postcss": "^8.4.33",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "tailwindcss": "^3.4.1",
+    "typescript": "^5.3.3",
+    "vite": "^5.0.12"
+  }
+}
