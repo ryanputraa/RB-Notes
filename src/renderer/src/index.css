@@ -104,61 +104,26 @@
 
 /* ── Todo items ────────────────────────────────────────────── */
 .todo-line {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
   padding: 1px 0;
 }
 
-.todo-check {
-  flex-shrink: 0;
-  width: 14px;
-  height: 14px;
-  border-radius: 4px;
-  border: 1.5px solid var(--rb-text-dimmer);
-  background: none;
-  appearance: none;
-  -webkit-appearance: none;
+/* The ☐/☑ symbol — atomic, not editable, clickable */
+.cb {
   cursor: pointer;
-  position: relative;
-  margin-top: 5px;
-  transition: border-color 0.15s, background 0.15s;
+  user-select: none;
+  -webkit-user-select: none;
+  margin-right: 5px;
 }
 
-.todo-check:checked {
-  border-color: var(--rb-accent);
-  background: var(--rb-accent);
-}
-
-.todo-check:checked::after {
-  content: '';
-  position: absolute;
-  left: 2px;
-  top: 0px;
-  width: 5px;
-  height: 8px;
-  border: 1.5px solid #fff;
-  border-top: none;
-  border-left: none;
-  transform: rotate(45deg);
-}
-
-.todo-text {
-  flex: 1;
-  outline: none;
-  min-width: 0;
-  cursor: text;
-}
-
-/* Clicking anywhere on the todo line area focuses the text span */
-.todo-line {
-  cursor: text;
-}
-
-.todo-check:checked + .todo-text {
-  color: var(--rb-text-dim);
+/* Checked state: strike through the whole line */
+.todo-done {
   text-decoration: line-through;
-  text-decoration-color: var(--rb-text-dimmer);
+  opacity: 0.55;
+}
+
+/* Don't strike the ☑ symbol itself */
+.todo-done .cb {
+  text-decoration: none;
 }
 
 /* ── Animations ────────────────────────────────────────────── */

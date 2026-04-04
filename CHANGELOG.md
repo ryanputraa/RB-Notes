@@ -3,7 +3,7 @@
 ## v0.1.1-alpha — 2026-04-05
 
 ### Fixes
-- **Checkboxes completely reworked**: removed nested `contenteditable` from todo-text span — this was the root cause of every checkbox bug (broken cursor, can't select right of text, arrow keys broken, Enter splitting into two columns). Checkbox is now atomic (`contenteditable=false`), text inherits from parent editor.
+- **Checkboxes rebuilt from scratch**: replaced the broken `<input type="checkbox">` + nested contenteditable span with plain Unicode ☐/☑ symbols. Clicking ☐ toggles to ☑ and strikes through the line. No more cursor/selection/arrow/Enter/split-column bugs — text is just regular text in the editor.
 - **Paste color bleed**: strip ALL inline `style` attributes and `<font>` tags on paste. Pasted black text no longer overrides dark mode text color.
 
 ---

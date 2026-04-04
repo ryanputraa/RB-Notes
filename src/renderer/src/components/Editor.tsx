@@ -14,7 +14,6 @@ export default function Editor({ note, theme, onContentChange }: Props): JSX.Ele
   useEffect(() => {
     if (editorRef.current) {
       editorRef.current.innerHTML = note?.content ?? ''
-      attachTodoListeners(editorRef.current, onContentChange)
     }
   }, [note?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -42,6 +41,18 @@ export default function Editor({ note, theme, onContentChange }: Props): JSX.Ele
       document.execCommand('insertText', false, text)
     }
     if (editorRef.current) onContentChange(editorRef.current.innerHTML)
+  }, [onContentChange])
+
+  // Delegated click: clicking ☐/☑ toggles it and the line-through on the line
+  const handleClick = useCallback((e: React.MouseEvent<HTMLDivElement>): void => {
+    const target = e.target as HTMLElement
+    if (target.classList.contains('cb')) {
+      const checked = target.textContent === '☑'
+      target.textContent = checked ? '☐' : '☑'
+      const line = target.closest('.todo-line') as HTMLElement | null
+      if (line) line.classList.toggle('todo-done', !checked)
+      if (editorRef.current) onContentChange(editorRef.current.innerHTML)
+    }
   }, [onContentChange])
 
   const handleKeyDown = useCallback(
@@ -75,41 +86,35 @@ export default function Editor({ note, theme, onContentChange }: Props): JSX.Ele
         }
       }
 
-      // ── Enter inside todo-text: create new todo ──────────────────────────
+      // ── Enter inside a todo-line: create new checkbox line ───────────────
       if (e.key === 'Enter' && !e.shiftKey) {
         const node = sel.focusNode
-        const el = node?.nodeType === Node.TEXT_NODE ? node.parentElement : (node as HTMLElement)
-        if (el?.classList.contains('todo-text')) {
-          e.preventDefault()
-          const line = el.closest('.todo-line')
-          if (line) insertTodoAfter(line as HTMLElement, editorRef.current, onContentChange)
-          return
-        }
-        // Enter inside code block — allow but sync
-        const codeEl = (node?.nodeType === Node.TEXT_NODE ? node.parentElement : node as HTMLElement)
-        if (codeEl?.closest('pre')) return // let browser handle, input will sync
-      }
+        const el = (node?.nodeType === Node.TEXT_NODE ? node.parentElement : node) as HTMLElement
+        const todoLine = el?.closest?.('.todo-line') as HTMLElement | null
 
-      // ── Backspace at start of empty todo-text: unwrap ────────────────────
-      if (e.key === 'Backspace' && sel.anchorOffset === 0) {
-        const node = sel.focusNode
-        const el = node?.nodeType === Node.TEXT_NODE ? node.parentElement : (node as HTMLElement)
-        if (el?.classList.contains('todo-text') && el.textContent === '') {
+        if (todoLine) {
           e.preventDefault()
-          const line = el.closest('.todo-line')
-          if (line) {
+          // Empty todo + Enter → escape to normal line
+          const lineText = todoLine.textContent?.replace(/[☐☑]/g, '').trim() ?? ''
+          if (!lineText) {
             const div = document.createElement('div')
             div.innerHTML = '<br>'
-            line.replaceWith(div)
+            todoLine.replaceWith(div)
             const range = document.createRange()
             range.setStart(div, 0)
             range.collapse(true)
             sel.removeAllRanges()
             sel.addRange(range)
-            onContentChange(editorRef.current.innerHTML)
+          } else {
+            insertTodoAfter(todoLine, editorRef.current, onContentChange)
           }
+          onContentChange(editorRef.current.innerHTML)
           return
         }
+
+        // Enter inside code block — let browser handle, input will sync
+        const codeEl = el?.closest?.('pre')
+        if (codeEl) return
       }
     },
     [onContentChange]
@@ -162,6 +167,7 @@ export default function Editor({ note, theme, onContentChange }: Props): JSX.Ele
         onInput={handleInput}
         onKeyDown={handleKeyDown}
         onPaste={handlePaste}
+        onClick={handleClick}
         onDrop={(e) => e.preventDefault()}
       />
     </div>
@@ -258,7 +264,6 @@ function applyInlineFormat(
   el.textContent = match[1]
 
   const beforeNode = document.createTextNode(beforeText)
-  // Zero-width space so cursor lands after the element without sticking to it
   const afterNode = document.createTextNode(afterText || '\u200B')
 
   parent.insertBefore(beforeNode, textNode)
@@ -273,40 +278,24 @@ function applyInlineFormat(
   sel.addRange(r)
 }
 
-// ── Helper functions ─────────────────────────────────────────────────────────
+// ── Todo helpers ─────────────────────────────────────────────────────────────
 
 function makeTodoEl(text: string, checked = false): HTMLElement {
   const div = document.createElement('div')
-  div.className = 'todo-line'
+  div.className = checked ? 'todo-line todo-done' : 'todo-line'
 
-  const check = document.createElement('input')
-  check.type = 'checkbox'
-  check.className = 'todo-check'
-  check.checked = checked
-  // Atomic in the selection model — cursor skips over it cleanly
-  check.contentEditable = 'false'
+  // ☐/☑ is a plain Unicode span. contentEditable=false makes it atomic:
+  // the cursor skips over it cleanly, no selection weirdness.
+  const cb = document.createElement('span')
+  cb.className = 'cb'
+  cb.contentEditable = 'false'
+  cb.textContent = checked ? '☑' : '☐'
 
-  const span = document.createElement('span')
-  span.className = 'todo-text'
-  // NO contentEditable here — inherits from the parent editor div.
-  // Nested contenteditable breaks cursor, selection, arrow keys, and Enter.
-  if (text) span.textContent = text
+  // Text lives in the parent editor's contenteditable context — no nesting.
+  div.appendChild(cb)
+  if (text) div.appendChild(document.createTextNode(text))
 
-  div.appendChild(check)
-  div.appendChild(span)
   return div
-}
-
-function attachTodoListeners(
-  container: HTMLElement,
-  onContentChange: (html: string) => void
-): void {
-  container.querySelectorAll<HTMLInputElement>('.todo-check').forEach((cb) => {
-    const cb2 = cb as HTMLInputElement & { _bound?: boolean }
-    if (cb2._bound) return
-    cb2._bound = true
-    cb.addEventListener('change', () => onContentChange(container.innerHTML))
-  })
 }
 
 function insertTodoAfter(
@@ -316,17 +305,17 @@ function insertTodoAfter(
 ): void {
   const newLine = makeTodoEl('')
   todoLine.after(newLine)
-  const span = newLine.querySelector<HTMLElement>('.todo-text')
-  if (span) {
-    span.focus()
+
+  // Place cursor right after the ☐ span
+  const cbSpan = newLine.querySelector('.cb')
+  if (cbSpan) {
     const range = document.createRange()
-    range.setStart(span, 0)
+    range.setStartAfter(cbSpan)
     range.collapse(true)
     const sel = window.getSelection()
     sel?.removeAllRanges()
     sel?.addRange(range)
   }
-  attachTodoListeners(container, onContentChange)
   onContentChange(container.innerHTML)
 }
 
@@ -334,31 +323,26 @@ function insertTodo(container: HTMLElement, onContentChange: (html: string) => v
   const sel = window.getSelection()
   const newLine = makeTodoEl('')
 
+  // Find the current block-level ancestor and insert after it
   if (sel && sel.rangeCount > 0) {
-    const range = sel.getRangeAt(0)
-    let node: Node | null = range.commonAncestorContainer
-    while (node && node !== container) node = node.parentElement
-
-    if (node) {
-      range.deleteContents()
-      range.insertNode(newLine)
-      const span = newLine.querySelector<HTMLElement>('.todo-text')
-      if (span) {
-        const newRange = document.createRange()
-        newRange.setStart(span, 0)
-        newRange.collapse(true)
-        sel.removeAllRanges()
-        sel.addRange(newRange)
-        span.focus()
-      }
-      attachTodoListeners(container, onContentChange)
-      onContentChange(container.innerHTML)
-      return
+    let node: Node | null = sel.getRangeAt(0).commonAncestorContainer
+    while (node && node.parentNode !== container) node = node.parentNode
+    if (node && node !== container) {
+      ;(node as HTMLElement).after(newLine)
+    } else {
+      container.appendChild(newLine)
     }
+  } else {
+    container.appendChild(newLine)
   }
 
-  container.appendChild(newLine)
-  newLine.querySelector<HTMLElement>('.todo-text')?.focus()
-  attachTodoListeners(container, onContentChange)
+  const cbSpan = newLine.querySelector('.cb')
+  if (cbSpan) {
+    const range = document.createRange()
+    range.setStartAfter(cbSpan)
+    range.collapse(true)
+    sel?.removeAllRanges()
+    sel?.addRange(range)
+  }
   onContentChange(container.innerHTML)
 }
