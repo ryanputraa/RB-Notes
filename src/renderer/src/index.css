@@ -102,28 +102,12 @@
   padding: 1px 4px;
 }
 
-/* ── Todo items ────────────────────────────────────────────── */
-.todo-line {
-  padding: 1px 0;
-}
-
-/* The ☐/☑ symbol — atomic, not editable, clickable */
+/* ── Checkbox symbol ───────────────────────────────────────── */
+/* ☐/☑ — inline, atomic (contenteditable=false), click to toggle */
 .cb {
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
-  margin-right: 5px;
-}
-
-/* Checked state: strike through the whole line */
-.todo-done {
-  text-decoration: line-through;
-  opacity: 0.55;
-}
-
-/* Don't strike the ☑ symbol itself */
-.todo-done .cb {
-  text-decoration: none;
 }
 
 /* ── Animations ────────────────────────────────────────────── */

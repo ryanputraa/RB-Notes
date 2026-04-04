@@ -10,7 +10,6 @@ interface Props {
 export default function Editor({ note, theme, onContentChange }: Props): JSX.Element {
   const editorRef = useRef<HTMLDivElement>(null)
 
-  // Load note content when note id changes
   useEffect(() => {
     if (editorRef.current) {
       editorRef.current.innerHTML = note?.content ?? ''
@@ -23,9 +22,8 @@ export default function Editor({ note, theme, onContentChange }: Props): JSX.Ele
     onContentChange(editorRef.current.innerHTML)
   }, [onContentChange])
 
-  // Strip ALL inline styles and font tags from pasted content.
-  // Without this, pasting from the web/Word brings color:black which is
-  // unreadable in dark mode. Bold/italic survive because they use <strong>/<em>.
+  // Strip ALL inline styles and font tags on paste — prevents color:black
+  // from web/Word overriding dark mode text color.
   const handlePaste = useCallback((e: React.ClipboardEvent<HTMLDivElement>): void => {
     e.preventDefault()
     const html = e.clipboardData.getData('text/html')
@@ -43,16 +41,44 @@ export default function Editor({ note, theme, onContentChange }: Props): JSX.Ele
     if (editorRef.current) onContentChange(editorRef.current.innerHTML)
   }, [onContentChange])
 
-  // Delegated click: clicking ☐/☑ toggles it and the line-through on the line
+  // Clicking ☐ → ☑: wrap everything after it in the same block with <s>.
+  // Clicking ☑ → ☐: unwrap the <s>.
   const handleClick = useCallback((e: React.MouseEvent<HTMLDivElement>): void => {
     const target = e.target as HTMLElement
-    if (target.classList.contains('cb')) {
-      const checked = target.textContent === '☑'
-      target.textContent = checked ? '☐' : '☑'
-      const line = target.closest('.todo-line') as HTMLElement | null
-      if (line) line.classList.toggle('todo-done', !checked)
-      if (editorRef.current) onContentChange(editorRef.current.innerHTML)
+    if (!target.classList.contains('cb')) return
+
+    const isChecked = target.textContent === '☑'
+    target.textContent = isChecked ? '☐' : '☑'
+
+    if (!isChecked) {
+      // Collect all siblings after the ☐ and wrap in <s>
+      const siblings: Node[] = []
+      let next = target.nextSibling
+      while (next) {
+        siblings.push(next)
+        next = next.nextSibling
+      }
+      if (siblings.length > 0) {
+        const s = document.createElement('s')
+        s.className = 'cb-strike'
+        target.parentNode!.insertBefore(s, siblings[0])
+        siblings.forEach(sib => s.appendChild(sib))
+      }
+    } else {
+      // Unwrap any <s class="cb-strike"> siblings after the ☑
+      let next: ChildNode | null = target.nextSibling
+      while (next) {
+        const after = next.nextSibling
+        const el = next as HTMLElement
+        if (el.classList?.contains('cb-strike')) {
+          while (el.firstChild) el.parentNode!.insertBefore(el.firstChild, el)
+          el.parentNode!.removeChild(el)
+        }
+        next = after
+      }
     }
+
+    if (editorRef.current) onContentChange(editorRef.current.innerHTML)
   }, [onContentChange])
 
   const handleKeyDown = useCallback(
@@ -60,7 +86,6 @@ export default function Editor({ note, theme, onContentChange }: Props): JSX.Ele
       const sel = window.getSelection()
       if (!sel || !editorRef.current) return
 
-      // ── Keyboard shortcuts ──────────────────────────────────────────────
       if (e.ctrlKey || e.metaKey) {
         switch (e.key.toLowerCase()) {
           case 'b':
@@ -86,41 +111,16 @@ export default function Editor({ note, theme, onContentChange }: Props): JSX.Ele
         }
       }
 
-      // ── Enter inside a todo-line: create new checkbox line ───────────────
+      // Enter inside code block — let browser handle, input will sync
       if (e.key === 'Enter' && !e.shiftKey) {
         const node = sel.focusNode
         const el = (node?.nodeType === Node.TEXT_NODE ? node.parentElement : node) as HTMLElement
-        const todoLine = el?.closest?.('.todo-line') as HTMLElement | null
-
-        if (todoLine) {
-          e.preventDefault()
-          // Empty todo + Enter → escape to normal line
-          const lineText = todoLine.textContent?.replace(/[☐☑]/g, '').trim() ?? ''
-          if (!lineText) {
-            const div = document.createElement('div')
-            div.innerHTML = '<br>'
-            todoLine.replaceWith(div)
-            const range = document.createRange()
-            range.setStart(div, 0)
-            range.collapse(true)
-            sel.removeAllRanges()
-            sel.addRange(range)
-          } else {
-            insertTodoAfter(todoLine, editorRef.current, onContentChange)
-          }
-          onContentChange(editorRef.current.innerHTML)
-          return
-        }
-
-        // Enter inside code block — let browser handle, input will sync
-        const codeEl = el?.closest?.('pre')
-        if (codeEl) return
+        if (el?.closest?.('pre')) return
       }
     },
     [onContentChange]
   )
 
-  // Expose editor command API to toolbar
   useEffect(() => {
     const w = window as Window & { _editorCmd?: (cmd: string) => void }
     w._editorCmd = (cmd: string) => {
@@ -197,14 +197,12 @@ function processMarkdown(container: HTMLElement): void {
   const offset = range.startOffset
   const before = text.slice(0, offset)
 
-  // **bold**
   const boldM = /\*\*([^*\n]+)\*\*$/.exec(before)
   if (boldM) {
     applyInlineFormat(textNode, boldM, boldM[0].length, 'strong', sel, offset)
     return
   }
 
-  // *italic* (ensure the opening * isn't preceded by another *)
   const italicM = /\*([^*\n]+)\*$/.exec(before)
   if (italicM) {
     const start = before.length - italicM[0].length
@@ -214,7 +212,6 @@ function processMarkdown(container: HTMLElement): void {
     }
   }
 
-  // ``` → code block (check entire block content is ```)
   const block = getBlockElement(textNode, container)
   if (block && block.textContent?.trim() === '```') {
     const pre = document.createElement('pre')
@@ -231,7 +228,6 @@ function processMarkdown(container: HTMLElement): void {
     return
   }
 
-  // - (space) → bullet at start of block
   if (block && block.textContent === '- ') {
     block.innerHTML = ''
     const bulletNode = document.createTextNode('• ')
@@ -255,22 +251,15 @@ function applyInlineFormat(
 ): void {
   const parent = textNode.parentNode!
   const text = textNode.textContent ?? ''
-
   const matchStart = offset - matchLen
-  const beforeText = text.slice(0, matchStart)
-  const afterText = text.slice(offset)
-
   const el = document.createElement(tag)
   el.textContent = match[1]
-
-  const beforeNode = document.createTextNode(beforeText)
-  const afterNode = document.createTextNode(afterText || '\u200B')
-
+  const beforeNode = document.createTextNode(text.slice(0, matchStart))
+  const afterNode = document.createTextNode(text.slice(offset) || '\u200B')
   parent.insertBefore(beforeNode, textNode)
   parent.insertBefore(el, textNode)
   parent.insertBefore(afterNode, textNode)
   parent.removeChild(textNode)
-
   const r = document.createRange()
   r.setStart(afterNode, 0)
   r.collapse(true)
@@ -278,71 +267,35 @@ function applyInlineFormat(
   sel.addRange(r)
 }
 
-// ── Todo helpers ─────────────────────────────────────────────────────────────
-
-function makeTodoEl(text: string, checked = false): HTMLElement {
-  const div = document.createElement('div')
-  div.className = checked ? 'todo-line todo-done' : 'todo-line'
-
-  // ☐/☑ is a plain Unicode span. contentEditable=false makes it atomic:
-  // the cursor skips over it cleanly, no selection weirdness.
-  const cb = document.createElement('span')
-  cb.className = 'cb'
-  cb.contentEditable = 'false'
-  cb.textContent = checked ? '☑' : '☐'
-
-  // Text lives in the parent editor's contenteditable context — no nesting.
-  div.appendChild(cb)
-  if (text) div.appendChild(document.createTextNode(text))
-
-  return div
-}
-
-function insertTodoAfter(
-  todoLine: HTMLElement,
-  container: HTMLElement,
-  onContentChange: (html: string) => void
-): void {
-  const newLine = makeTodoEl('')
-  todoLine.after(newLine)
-
-  // Place cursor right after the ☐ span
-  const cbSpan = newLine.querySelector('.cb')
-  if (cbSpan) {
-    const range = document.createRange()
-    range.setStartAfter(cbSpan)
-    range.collapse(true)
-    const sel = window.getSelection()
-    sel?.removeAllRanges()
-    sel?.addRange(range)
-  }
-  onContentChange(container.innerHTML)
-}
+// ── Checkbox ─────────────────────────────────────────────────────────────────
+// ☐ is a plain inline span. No wrapper divs. Place it anywhere.
+// Click toggles ☐↔☑ and wraps/unwraps siblings in <s>.
 
 function insertTodo(container: HTMLElement, onContentChange: (html: string) => void): void {
   const sel = window.getSelection()
-  const newLine = makeTodoEl('')
 
-  // Find the current block-level ancestor and insert after it
+  const cb = document.createElement('span')
+  cb.className = 'cb'
+  cb.contentEditable = 'false'
+  cb.textContent = '☐'
+
+  const space = document.createTextNode('\u00A0') // non-breaking space after symbol
+
   if (sel && sel.rangeCount > 0) {
-    let node: Node | null = sel.getRangeAt(0).commonAncestorContainer
-    while (node && node.parentNode !== container) node = node.parentNode
-    if (node && node !== container) {
-      ;(node as HTMLElement).after(newLine)
-    } else {
-      container.appendChild(newLine)
-    }
+    const range = sel.getRangeAt(0)
+    range.collapse(true) // go to start of selection
+    range.insertNode(space)
+    range.insertNode(cb)
+    // Place cursor after the space
+    const newRange = document.createRange()
+    newRange.setStartAfter(space)
+    newRange.collapse(true)
+    sel.removeAllRanges()
+    sel.addRange(newRange)
   } else {
-    container.appendChild(newLine)
+    container.appendChild(cb)
+    container.appendChild(space)
   }
 
-  const cbSpan = newLine.querySelector('.cb')
-  if (cbSpan) {
-    const range = document.createRange()
-    range.setStartAfter(cbSpan)
-    range.collapse(true)
-    sel?.removeAllRanges()
-    sel?.addRange(range)
-  }
   onContentChange(container.innerHTML)
 }

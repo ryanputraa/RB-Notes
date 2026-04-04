@@ -3,7 +3,7 @@
 ## v0.1.1-alpha — 2026-04-05
 
 ### Fixes
-- **Checkboxes rebuilt from scratch**: replaced the broken `<input type="checkbox">` + nested contenteditable span with plain Unicode ☐/☑ symbols. Clicking ☐ toggles to ☑ and strikes through the line. No more cursor/selection/arrow/Enter/split-column bugs — text is just regular text in the editor.
+- **Checkboxes rebuilt from scratch**: ☐/☑ is now a purely inline symbol — no wrapper divs, no special line structure. Click the toolbar button to insert ☐ at the cursor (or selection start). Clicking ☐ toggles to ☑ and strikes through everything after it on the same line. Works anywhere in the note, delete/backspace works like any character.
 - **Paste color bleed**: strip ALL inline `style` attributes and `<font>` tags on paste. Pasted black text no longer overrides dark mode text color.
 
 ---
