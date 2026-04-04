@@ -290,7 +290,7 @@ export default function TitleBar({
       {renaming && (
         <Overlay theme={theme}>
           {/* Emoji + name row */}
-          <div className="flex items-center gap-2 mb-3 w-[210px]">
+          <div className="flex items-center gap-2 mb-3 w-full">
             {/* Emoji picker button */}
             <div className="relative flex-shrink-0" ref={emojiPickerRef}>
               <button
@@ -375,7 +375,7 @@ export default function TitleBar({
 function Overlay({ theme, children }: { theme: Theme; children: React.ReactNode }): JSX.Element {
   return (
     <div
-      className="absolute inset-0 z-50 flex items-center justify-center rounded-xl"
+      className="fixed inset-0 z-50 flex items-center justify-center rounded-xl"
       style={{
         background: theme === 'dark' ? 'rgba(18,21,28,0.7)' : 'rgba(245,246,250,0.75)',
         backdropFilter: 'blur(6px)',
@@ -388,6 +388,7 @@ function Overlay({ theme, children }: { theme: Theme; children: React.ReactNode 
             ? 'bg-base-2 border-white/10 shadow-[0_8px_24px_rgba(0,0,0,0.5)]'
             : 'bg-white border-black/10 shadow-[0_8px_24px_rgba(0,0,0,0.18)]'}
         `}
+        style={{ minWidth: 280, overflow: 'visible' }}
       >
         {children}
       </div>

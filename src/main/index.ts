@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, Tray, nativeImage, screen } from 'electron'
+import { app, BrowserWindow, Menu, Tray, nativeImage, screen, type NativeImage } from 'electron'
 import { join, dirname, basename } from 'path'
 import { spawn } from 'child_process'
 import { existsSync, readFileSync, rmSync } from 'fs'
@@ -44,8 +44,23 @@ function getTrayIconPath(): string {
     : join(__dirname, '../../build/icon.ico')
 }
 
+function getTrayIcon(): NativeImage {
+  const icoPath = getTrayIconPath()
+  const ico = nativeImage.createFromPath(icoPath)
+  if (!ico.isEmpty()) {
+    // Convert ICO → PNG data URL → resize to 32x32.
+    // This avoids the Windows tray bug where resizing a raw ICO
+    // nativeImage produces a bitmap the system tray can't render.
+    try {
+      const png = nativeImage.createFromDataURL(ico.toDataURL())
+      if (!png.isEmpty()) return png.resize({ width: 32, height: 32 })
+    } catch {}
+  }
+  return ico
+}
+
 function setupTray(): void {
-  const icon = nativeImage.createFromPath(getTrayIconPath())
+  const icon = getTrayIcon()
   tray = new Tray(icon)
   tray.setToolTip('RB Notes')
 

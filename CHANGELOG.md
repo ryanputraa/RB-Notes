@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.1.0-alpha — 2026-04-05
+
+### Fixes
+- Rename/new note overlay no longer clips or overflows the window
+- System tray icon renders correctly (ICO converted to PNG in memory before passing to Tray)
+- Notes data path (`%AppData%\RB Notes\`) is now stable across installs and updates
+
+---
+
 ## v0.1.0-alpha — 2026-04-04
 
 Initial alpha release.
