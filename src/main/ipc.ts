@@ -1,7 +1,6 @@
 import { ipcMain, shell, app, BrowserWindow, dialog } from 'electron'
 import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { join, dirname, basename } from 'path'
-import { spawn } from 'child_process'
 import { createWindow } from './index'
 
 function getWin(): BrowserWindow | undefined {
@@ -86,39 +85,21 @@ export function registerIpcHandlers(): void {
     } catch { return false }
   })
 
-  // Native Windows color picker — opens the OS ColorDialog (floats freely like Photoshop).
-  // Chromium's built-in <input type="color"> is rendered inside the window and can't
-  // escape its bounds. PowerShell's System.Windows.Forms.ColorDialog is a real OS dialog.
-  ipcMain.handle('pick-color', (_evt, currentColor: string): Promise<string | null> => {
-    return new Promise((resolve) => {
-      if (process.platform !== 'win32') { resolve(null); return }
-      // Parse the current hex color into R,G,B for pre-selecting it in the dialog
-      const hex = currentColor.replace('#', '')
-      const r = parseInt(hex.slice(0, 2), 16) || 0
-      const g = parseInt(hex.slice(2, 4), 16) || 0
-      const b = parseInt(hex.slice(4, 6), 16) || 0
-      const ps = `
-Add-Type -AssemblyName System.Windows.Forms
-$d = New-Object System.Windows.Forms.ColorDialog
-$d.Color = [System.Drawing.Color]::FromArgb(${r},${g},${b})
-$d.FullOpen = $true
-if ($d.ShowDialog() -eq 'OK') {
-  $c = $d.Color
-  '#{0:X2}{1:X2}{2:X2}' -f $c.R,$c.G,$c.B
-}
-`.trim()
-      let out = ''
-      const proc = spawn('powershell', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true })
-      proc.stdout.on('data', (d: Buffer) => { out += d.toString() })
-      proc.on('close', () => {
-        const hex = out.trim()
-        resolve(/^#[0-9a-fA-F]{6}$/.test(hex) ? hex : null)
-      })
-      proc.on('error', () => resolve(null))
-    })
-  })
-
   ipcMain.handle('open-external', (_, url: string) => shell.openExternal(url))
+
+  // Temporarily pin window to top during eyedropper, then restore
+  let savedAlwaysOnTop = false
+  ipcMain.handle('eyedropper-start', () => {
+    const win = getWin()
+    if (!win) return
+    savedAlwaysOnTop = win.isAlwaysOnTop()
+    win.setAlwaysOnTop(true, 'floating')
+  })
+  ipcMain.handle('eyedropper-end', () => {
+    const win = getWin()
+    if (!win) return
+    win.setAlwaysOnTop(savedAlwaysOnTop, 'floating')
+  })
 
   ipcMain.handle('open-new-window', () => createWindow())
 

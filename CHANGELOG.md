@@ -15,7 +15,7 @@
 - **Native Aero Snap**: removed `transparent: true` from BrowserWindow — transparent/layered windows bypass Windows snap. Window now uses a solid `backgroundColor` so Aero Snap (drag to screen edge, Win+Arrow keys, Snap Layouts) works natively.
 - **Show in Alt+Tab** (Settings → System, default on): makes the window appear in Alt+Tab and the taskbar switcher.
 - **Multi-window session restore**: all open windows are remembered on quit and restored on next launch, each at its exact position and size. Closing a window mid-session removes only that window's entry.
-- **Native color picker**: clicking a color swatch in Settings opens the Windows OS color dialog (floats freely outside the app window, full color wheel). Replaces the in-window `<input type="color">` that was clipped to the app bounds.
+- **Color picker**: Chromium's `<input type="color">` picker is a separate OS-level popup — it floats freely outside the app window now that `transparent: false` is set. Eyedropper included.
 
 **Notes**
 - **Save as…**: note dropdown → "Save as…" opens a native save dialog defaulting to `.txt`; also supports `.md` and all files.

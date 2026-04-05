@@ -50,11 +50,12 @@ export interface ElectronAPI {
   setOpacity: (opacity: number) => void
   setMovable: (movable: boolean) => void
   setShowInAltTab: (show: boolean) => void
-  pickColor: (currentColor: string) => Promise<string | null>
   saveNoteAs: (content: string, defaultName: string) => Promise<boolean>
   openExternal: (url: string) => void
   openNewWindow: () => void
   setLaunchAtStartup: (enabled: boolean) => void
+  eyedropperStart: () => void
+  eyedropperEnd: () => void
   importTxtFile: () => Promise<{ text: string; name: string } | null>
   loadData: () => Promise<AppData | null>
   saveData: (data: AppData) => Promise<void>

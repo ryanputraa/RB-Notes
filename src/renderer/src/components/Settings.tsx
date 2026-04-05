@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import type { AppSettings, Theme } from '../lib/types'
 import { DEFAULT_SETTINGS } from '../lib/utils'
 
@@ -233,17 +233,58 @@ function ColorSwatch({ color }: { color: string }): JSX.Element {
 }
 
 function ColorInput({ value, onChange }: { value: string; onChange: (v: string) => void }): JSX.Element {
-  const open = async (): Promise<void> => {
-    const picked = await window.api.pickColor(value)
-    if (picked) onChange(picked)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [picking, setPicking] = useState(false)
+
+  const openEyeDropper = async (): Promise<void> => {
+    if (!('EyeDropper' in window)) return
+    window.api.eyedropperStart()
+    setPicking(true)
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const result = await (new (window as any).EyeDropper()).open()
+      onChange(result.sRGBHex)
+    } catch {
+      // user pressed Escape — ignore
+    }
+    setPicking(false)
+    window.api.eyedropperEnd()
   }
+
   return (
-    <button
-      onClick={open}
-      title="Pick color"
-      className="w-[28px] h-[28px] rounded-md cursor-pointer border border-white/15 flex-shrink-0 hover:scale-110 transition-transform"
-      style={{ background: value }}
-    />
+    <div className="flex items-center gap-1.5 flex-shrink-0">
+      {/* Hidden native color input — the Chromium color picker UI */}
+      <input
+        ref={inputRef}
+        type="color"
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        tabIndex={-1}
+        style={{ position: 'absolute', opacity: 0, width: 1, height: 1, pointerEvents: 'none' }}
+      />
+      {/* Colored swatch — opens Chromium color picker popup */}
+      <button
+        onClick={() => inputRef.current?.click()}
+        className="w-[28px] h-[28px] rounded-md border border-white/15 cursor-pointer"
+        style={{ background: value, padding: 0 }}
+        title="Open color picker"
+      />
+      {/* Eyedropper — picks from anywhere on screen via EyeDropper API */}
+      {picking && (
+        <span className="text-[10px] opacity-50 whitespace-nowrap pointer-events-none">
+          click anywhere on screen
+        </span>
+      )}
+      <button
+        onClick={openEyeDropper}
+        className={`w-[20px] h-[20px] flex items-center justify-center transition-opacity
+          ${picking ? 'opacity-75 animate-pulse' : 'opacity-35 hover:opacity-70'}`}
+        style={{ cursor: picking ? 'default' : 'crosshair' }}
+        title="Pick color from screen"
+      >
+        <EyeDropperIcon className="w-[13px] h-[13px]" />
+      </button>
+    </div>
   )
 }
 
@@ -257,5 +298,13 @@ const GearIcon = ({ className }: { className: string }): JSX.Element => (
 const XIcon = ({ className }: { className: string }): JSX.Element => (
   <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
     <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+  </svg>
+)
+
+const EyeDropperIcon = ({ className }: { className: string }): JSX.Element => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <path d="m2 22 1-1h3l9-9"/>
+    <path d="M3 21v-3l9-9"/>
+    <path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8-2.3 2.3-1.4-1.4Z"/>
   </svg>
 )
