@@ -72,7 +72,6 @@ export default function Toolbar({ theme, wordCount, fontSize, onFontSizeChange }
     <div
       className={`flex items-center gap-0.5 px-2.5 py-1.5 flex-shrink-0 border-t relative
         ${theme === 'dark' ? 'border-white/[0.07]' : 'border-black/[0.07]'}
-        rounded-b-xl
       `}
       style={{ background: 'var(--rb-bg)' }}
     >

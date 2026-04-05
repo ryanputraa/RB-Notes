@@ -14,6 +14,8 @@ interface Props {
   activeNoteId: string | null
   windowMode: WindowMode
   theme: Theme
+  locked: boolean
+  maximized: boolean
   onSwitchNote: (id: string) => void
   onAddNote: () => void
   onImportNote: () => void
@@ -23,14 +25,18 @@ interface Props {
   onToggleTheme: () => void
   onOpenSettings: () => void
   onNewWindow: () => void
+  onToggleLock: () => void
+  onToggleMaximize: () => void
+  onSaveAs: () => void
   onMinimize: () => void
   onClose: () => void
 }
 
 export default function TitleBar({
-  notes, activeNoteId, windowMode, theme,
+  notes, activeNoteId, windowMode, theme, locked, maximized,
   onSwitchNote, onAddNote, onImportNote, onRenameNote, onDeleteNote,
   onSetWindowMode, onToggleTheme, onOpenSettings, onNewWindow,
+  onToggleLock, onToggleMaximize, onSaveAs,
   onMinimize, onClose
 }: Props): JSX.Element {
   const [dropdownOpen, setDropdownOpen] = useState(false)
@@ -85,8 +91,7 @@ export default function TitleBar({
     <>
       <div
         className={`flex items-center justify-between h-[42px] px-2.5 flex-shrink-0 border-b
-          ${theme === 'dark' ? 'border-white/[0.07]' : 'border-black/[0.07]'}
-          rounded-t-xl`}
+          ${theme === 'dark' ? 'border-white/[0.07]' : 'border-black/[0.07]'}`}
         style={{ WebkitAppRegion: 'drag', background: 'var(--rb-bg)' } as React.CSSProperties}
       >
         {/* Left: logo + note selector */}
@@ -175,6 +180,17 @@ export default function TitleBar({
                     <ImportIcon className="w-3.5 h-3.5" />
                     Import from .txt
                   </button>
+                  <button
+                    onClick={() => { onSaveAs(); setDropdownOpen(false) }}
+                    className={`flex items-center gap-2 w-full px-2.5 py-1.5 rounded-lg text-[13px] transition-colors
+                      ${theme === 'dark'
+                        ? 'text-white/45 hover:bg-white/6 hover:text-white/70'
+                        : 'text-black/40 hover:bg-black/5 hover:text-black/65'}
+                    `}
+                  >
+                    <SaveAsIcon className="w-3.5 h-3.5" />
+                    Save as…
+                  </button>
                 </div>
               </div>
             )}
@@ -235,6 +251,34 @@ export default function TitleBar({
             {windowMode === 'top'
               ? <PinFilledIcon className="w-[14px] h-[14px]" />
               : <PinIcon className="w-[14px] h-[14px]" />
+            }
+          </button>
+
+          {/* Lock position */}
+          <button
+            onClick={onToggleLock}
+            title={locked ? 'Position locked — click to unlock' : 'Lock position (prevent moving)'}
+            className={`${btnBase} transition-all
+              ${locked
+                ? 'text-[var(--rb-accent)] bg-[color-mix(in_srgb,var(--rb-accent)_15%,transparent)]'
+                : btnHover}
+            `}
+          >
+            {locked
+              ? <LockClosedIcon className="w-[14px] h-[14px]" />
+              : <LockOpenIcon className="w-[14px] h-[14px]" />
+            }
+          </button>
+
+          {/* Maximize / Restore */}
+          <button
+            onClick={onToggleMaximize}
+            title={maximized ? 'Restore window' : 'Maximize window'}
+            className={`${btnBase} ${btnHover}`}
+          >
+            {maximized
+              ? <RestoreIcon className="w-[13px] h-[13px]" />
+              : <MaximizeIcon className="w-[13px] h-[13px]" />
             }
           </button>
 
@@ -464,6 +508,13 @@ const ImportIcon = ({ className }: { className: string }): JSX.Element => (
     <line x1="12" y1="15" x2="12" y2="3" />
   </svg>
 )
+const SaveAsIcon = ({ className }: { className: string }): JSX.Element => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+    <polyline points="17 21 17 13 7 13 7 21" />
+    <polyline points="7 3 7 8 15 8" />
+  </svg>
+)
 const MinusIcon = ({ className }: { className: string }): JSX.Element => (
   <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
     <line x1="5" y1="12" x2="19" y2="12" />
@@ -472,5 +523,28 @@ const MinusIcon = ({ className }: { className: string }): JSX.Element => (
 const XIcon = ({ className }: { className: string }): JSX.Element => (
   <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
     <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+  </svg>
+)
+const LockClosedIcon = ({ className }: { className: string }): JSX.Element => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+    <rect x="5" y="11" width="14" height="10" rx="2" />
+    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+  </svg>
+)
+const LockOpenIcon = ({ className }: { className: string }): JSX.Element => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+    <rect x="5" y="11" width="14" height="10" rx="2" />
+    <path d="M8 11V7a4 4 0 0 1 8 0" />
+  </svg>
+)
+const MaximizeIcon = ({ className }: { className: string }): JSX.Element => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+    <rect x="3" y="3" width="18" height="18" rx="1.5" />
+  </svg>
+)
+const RestoreIcon = ({ className }: { className: string }): JSX.Element => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+    <rect x="7" y="7" width="13" height="13" rx="1.5" />
+    <path d="M17 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2" />
   </svg>
 )

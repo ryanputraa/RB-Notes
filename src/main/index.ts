@@ -1,11 +1,19 @@
 import { app, BrowserWindow, Menu, Tray, nativeImage, screen, type NativeImage } from 'electron'
 import { join, dirname, basename } from 'path'
 import { spawn } from 'child_process'
-import { existsSync, readFileSync, rmSync } from 'fs'
+import { existsSync, readFileSync, writeFileSync, rmSync } from 'fs'
 import { registerIpcHandlers } from './ipc'
 
 // Ensure consistent app name in dev and prod (productName handles prod via electron-builder)
 app.setName('RB Notes')
+
+// Must be set before app is ready — required for Windows system tray icon
+// to be visible and for notifications/taskbar grouping to work correctly.
+// Without this, Windows can't associate the tray icon with the app identity
+// and the icon shows as blank/invisible in the notification area.
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.rb.notes')
+}
 
 // Squirrel Windows installer lifecycle
 if (process.platform === 'win32') {
@@ -38,30 +46,32 @@ if (process.platform === 'win32') {
 
 let tray: Tray | null = null
 
-function getTrayIconPath(): string {
-  return app.isPackaged
-    ? join(process.resourcesPath, 'icon.ico')
-    : join(__dirname, '../../build/icon.ico')
-}
-
 function getTrayIcon(): NativeImage {
-  const icoPath = getTrayIconPath()
-  const ico = nativeImage.createFromPath(icoPath)
-  if (!ico.isEmpty()) {
-    // Convert ICO → PNG data URL → resize to 32x32.
-    // This avoids the Windows tray bug where resizing a raw ICO
-    // nativeImage produces a bitmap the system tray can't render.
-    try {
-      const png = nativeImage.createFromDataURL(ico.toDataURL())
-      if (!png.isEmpty()) return png.resize({ width: 32, height: 32 })
-    } catch {}
+  // Bundled inside the asar via files[]. app.getAppPath() resolves correctly
+  // from both asar (packaged) and the project root (dev).
+  // ICO is the Electron-recommended format on Windows — it embeds multiple sizes
+  // (16, 32, 48, 256px) so Windows can pick the right frame for each context
+  // (taskbar tray, overflow popup, etc).
+  const icoPath = join(app.getAppPath(), 'assets', 'logo.ico')
+  if (existsSync(icoPath)) {
+    const img = nativeImage.createFromPath(icoPath)
+    if (!img.isEmpty()) return img
   }
-  return ico
+  // Fallback: PNG from the same bundled assets folder
+  const pngPath = join(app.getAppPath(), 'assets', 'logo.png')
+  return nativeImage.createFromPath(pngPath).resize({ width: 16, height: 16 })
 }
 
 function setupTray(): void {
   const icon = getTrayIcon()
-  tray = new Tray(icon)
+
+  // Pass a stable GUID to Tray. Without this, Electron derives the GUID from
+  // the exe path. Squirrel puts each version in a different folder, so the
+  // path — and therefore the GUID — changes on every update. Windows treats
+  // each new GUID as a brand-new icon and hides it in the overflow popup by
+  // default. A fixed GUID lets Windows remember the user's show/hide
+  // preference across installs and updates.
+  tray = new Tray(icon, 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d')
   tray.setToolTip('RB Notes')
 
   const updateMenu = (): void => {
@@ -125,21 +135,67 @@ function setupTray(): void {
   })
 }
 
-export function createWindow(): void {
+// ── Multi-window session state ────────────────────────────────────────────────
+// winstates.json stores an array of { x, y, width, height } — one per open
+// window. On startup we restore exactly as many windows as were open, each at
+// its last position. When a window is closed mid-session, its entry is removed.
+// When the app fully quits (via tray "Quit"), all remaining windows are written.
+
+interface WinStateEntry { x: number; y: number; width: number; height: number }
+
+function winStatesPath(): string {
+  return join(app.getPath('userData'), 'winstates.json')
+}
+
+function loadWinStates(): WinStateEntry[] {
+  try {
+    const p = winStatesPath()
+    if (existsSync(p)) return JSON.parse(readFileSync(p, 'utf8'))
+  } catch {}
+  return []
+}
+
+function saveAllWinStates(): void {
+  try {
+    const states = BrowserWindow.getAllWindows().map(w => {
+      const [x, y] = w.getPosition()
+      const [width, height] = w.getSize()
+      return { x, y, width, height }
+    })
+    writeFileSync(winStatesPath(), JSON.stringify(states), 'utf8')
+  } catch {}
+}
+
+function removeWinState(win: BrowserWindow): void {
+  // Re-save all remaining windows, excluding the one being closed
+  try {
+    const states = BrowserWindow.getAllWindows()
+      .filter(w => w !== win && !w.isDestroyed())
+      .map(w => {
+        const [x, y] = w.getPosition()
+        const [width, height] = w.getSize()
+        return { x, y, width, height }
+      })
+    writeFileSync(winStatesPath(), JSON.stringify(states), 'utf8')
+  } catch {}
+}
+
+export function createWindow(savedState?: WinStateEntry): void {
   const { width } = screen.getPrimaryDisplay().workAreaSize
 
   const win = new BrowserWindow({
-    width: 440,
-    height: 520,
+    width: savedState?.width ?? 440,
+    height: savedState?.height ?? 520,
     minWidth: 280,
     minHeight: 300,
-    x: width - 480,
-    y: 60,
+    x: savedState?.x ?? (width - 480),
+    y: savedState?.y ?? 60,
     frame: false,
-    transparent: true,
-    hasShadow: false,
+    transparent: false,
+    backgroundColor: '#12151C',
+    hasShadow: true,
     resizable: true,
-    skipTaskbar: true,   // all modes hide from taskbar by default
+    skipTaskbar: true,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -157,40 +213,25 @@ export function createWindow(): void {
     win.loadFile(join(__dirname, '../renderer/index.html'))
   }
 
-  // Restore position/size for first window
-  win.webContents.once('did-finish-load', () => {
-    const { existsSync, readFileSync } = require('fs')
-    const { join: pjoin } = require('path')
-    const winStatePath = pjoin(app.getPath('userData'), 'winstate.json')
-    try {
-      if (existsSync(winStatePath)) {
-        const s = JSON.parse(readFileSync(winStatePath, 'utf8'))
-        if (s.x !== undefined) win.setPosition(s.x, s.y)
-        if (s.width !== undefined) win.setSize(s.width, s.height)
-      }
-    } catch {}
-  })
-
-  win.on('close', () => {
-    const { writeFileSync } = require('fs')
-    const { join: pjoin } = require('path')
-    try {
-      const [x, y] = win.getPosition()
-      const [w, h] = win.getSize()
-      writeFileSync(
-        pjoin(app.getPath('userData'), 'winstate.json'),
-        JSON.stringify({ x, y, width: w, height: h }),
-        'utf8'
-      )
-    } catch {}
-  })
+  // When this window closes, remove just its entry so other windows are unchanged
+  win.on('close', () => removeWinState(win))
 }
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null)
   registerIpcHandlers()
-  createWindow()
-  setupTray()
+
+  // Restore all windows from the previous session, or open one fresh window
+  const states = loadWinStates()
+  if (states.length > 0) {
+    states.forEach(s => createWindow(s))
+  } else {
+    createWindow()
+  }
+
+  // Delay tray creation by 200 ms — Windows notification area occasionally
+  // drops icons registered the instant the process starts.
+  setTimeout(setupTray, 200)
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
@@ -200,5 +241,9 @@ app.whenReady().then(() => {
 // Keep app alive in tray — don't quit when all windows are closed
 app.on('window-all-closed', () => {
   // Intentionally do nothing: app lives in the system tray
-  // Use tray context menu "Quit RB Notes" to exit completely
+})
+
+// On full quit (tray "Quit RB Notes"), save all open windows before exit
+app.on('before-quit', () => {
+  saveAllWinStates()
 })

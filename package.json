@@ -1,6 +1,7 @@
 {
   "name": "rb-notes",
-  "version": "0.1.1-alpha",
+  "productName": "RB Notes",
+  "version": "0.2.0-alpha",
   "description": "RB Notes - Clean desktop notes widget",
   "main": "out/main/index.js",
   "author": "Ryan Budianto <ryanpbudianto@gmail.com>",
@@ -8,10 +9,8 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
-    "predist:win": "node -e \"const fs=require('fs');try{fs.rmSync('dist',{recursive:true,force:true})}catch(e){}\"",
-    "dist:win": "npm run build && electron-builder --win squirrel --publish never && node -e \"const fs=require('fs'),v=require('./package.json').version;try{fs.renameSync('dist/squirrel-windows/rb-notes Setup '+v+'.exe','dist/squirrel-windows/RB Notes Setup '+v+'.exe')}catch(e){}\"",
-    "dist:win:portable": "npm run build && electron-builder --win portable --publish never",
-    "run:installer": "start \"\" \"dist\\squirrel-windows\\RB Notes Setup 0.1.1-alpha.exe\""
+    "dist:win": "npm run build && electron-builder --win squirrel --publish never",
+    "run:installer": "start \"\" \"dist\\squirrel-windows\\RB Notes Setup 0.2.0-alpha.exe\""
   },
   "dependencies": {},
   "devDependencies": {

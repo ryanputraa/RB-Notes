@@ -9,21 +9,19 @@ module.exports = {
     buildResources: 'build',
     output: 'dist'
   },
-  files: ['out/**/*'],
-  extraResources: [
-    { from: 'build/icon.ico', to: 'icon.ico' }
+  files: [
+    'out/**/*',
+    { from: 'assets', to: 'assets', filter: ['logo.ico'] }
   ],
-  artifactName: 'RB Notes ${version}.${ext}',
   win: {
     target: [
-      { target: 'squirrel', arch: ['x64'] },
-      { target: 'portable', arch: ['x64'] }
+      { target: 'squirrel', arch: ['x64'] }
     ],
     icon: 'build/icon.ico'
   },
   squirrelWindows: {
-    useAppIdAsId: true,
-    setupExe: 'RB Notes Setup.exe'
+    iconUrl: 'https://raw.githubusercontent.com/ryanbudianto/RB-Notes/master/build/icon.ico',
+    useAppIdAsId: true
   },
   mac: {
     target: [{ target: 'dmg', arch: ['x64', 'arm64'] }],

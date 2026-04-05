@@ -24,6 +24,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   fontFamily: 'system',
   opacity: 1.0,
   launchAtStartup: false,
+  showInAltTab: true,
   wipeNotesOnUninstall: false,
 }
 

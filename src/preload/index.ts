@@ -4,8 +4,13 @@ import type { AppData, WindowMode } from '../../shared/types'
 contextBridge.exposeInMainWorld('api', {
   minimize: (): void => { ipcRenderer.invoke('minimize-window') },
   close: (): void => { ipcRenderer.invoke('close-window') },
+  maximize: (): Promise<boolean> => ipcRenderer.invoke('maximize-window'),
   setWindowMode: (mode: WindowMode): void => { ipcRenderer.invoke('set-window-mode', mode) },
   setOpacity: (opacity: number): void => { ipcRenderer.invoke('set-opacity', opacity) },
+  setMovable: (movable: boolean): void => { ipcRenderer.invoke('set-movable', movable) },
+  setShowInAltTab: (show: boolean): void => { ipcRenderer.invoke('set-show-in-alt-tab', show) },
+  pickColor: (currentColor: string): Promise<string | null> => ipcRenderer.invoke('pick-color', currentColor),
+  saveNoteAs: (content: string, defaultName: string): Promise<boolean> => ipcRenderer.invoke('save-note-as', content, defaultName),
   openExternal: (url: string): void => { ipcRenderer.invoke('open-external', url) },
   openNewWindow: (): void => { ipcRenderer.invoke('open-new-window') },
   setLaunchAtStartup: (enabled: boolean): void => { ipcRenderer.invoke('set-launch-at-startup', enabled) },

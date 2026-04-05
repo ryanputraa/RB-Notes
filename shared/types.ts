@@ -23,6 +23,7 @@ export interface AppSettings {
   fontFamily: string    // 'system' | 'mono' | 'serif'
   opacity: number       // 0.3–1.0
   launchAtStartup: boolean
+  showInAltTab: boolean
   wipeNotesOnUninstall: boolean
 }
 
@@ -44,8 +45,13 @@ export interface WinState {
 export interface ElectronAPI {
   minimize: () => void
   close: () => void
+  maximize: () => Promise<boolean>   // toggles maximize; returns new isMaximized state
   setWindowMode: (mode: WindowMode) => void
   setOpacity: (opacity: number) => void
+  setMovable: (movable: boolean) => void
+  setShowInAltTab: (show: boolean) => void
+  pickColor: (currentColor: string) => Promise<string | null>
+  saveNoteAs: (content: string, defaultName: string) => Promise<boolean>
   openExternal: (url: string) => void
   openNewWindow: () => void
   setLaunchAtStartup: (enabled: boolean) => void

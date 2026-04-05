@@ -23,6 +23,8 @@ export default function App(): JSX.Element {
   const [settings, setSettings] = useState<AppSettings>(structuredClone(DEFAULT_SETTINGS))
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [loaded, setLoaded] = useState(false)
+  const [locked, setLocked] = useState(false)
+  const [maximized, setMaximized] = useState(false)
 
   const stateRef = useRef<AppState>(state)
   stateRef.current = state
@@ -59,6 +61,11 @@ export default function App(): JSX.Element {
   useEffect(() => {
     if (loaded) window.api.setOpacity(settings.opacity)
   }, [settings.opacity, loaded])
+
+  // ── Alt+Tab visibility ────────────────────────────────────────────────────
+  useEffect(() => {
+    if (loaded) window.api.setShowInAltTab(settings.showInAltTab)
+  }, [settings.showInAltTab, loaded])
 
   // ── Ctrl+Scroll font size ─────────────────────────────────────────────────
   useEffect(() => {
@@ -242,6 +249,25 @@ export default function App(): JSX.Element {
     })
   }, [persist])
 
+  // ── Save as ───────────────────────────────────────────────────────────────
+  const handleSaveAs = useCallback((): void => {
+    const note = stateRef.current.notes.find(n => n.id === stateRef.current.activeNoteId)
+    if (!note) return
+    window.api.saveNoteAs(note.content, note.name)
+  }, [])
+
+  // ── Lock / Maximize ───────────────────────────────────────────────────────
+  const handleToggleLock = useCallback((): void => {
+    const next = !locked
+    setLocked(next)
+    window.api.setMovable(!next)
+  }, [locked])
+
+  const handleToggleMaximize = useCallback(async (): Promise<void> => {
+    const isMax = await window.api.maximize()
+    setMaximized(isMax)
+  }, [])
+
   // ── Settings ──────────────────────────────────────────────────────────────
   const handleSaveSettings = useCallback((newSettings: AppSettings): void => {
     setSettings(newSettings)
@@ -262,7 +288,7 @@ export default function App(): JSX.Element {
   return (
     <div style={{ height: '100%' }}>
       <div
-        className={`flex flex-col h-full rounded-xl overflow-hidden border relative`}
+        className={`flex flex-col h-full overflow-hidden border relative`}
         style={{
           background: 'var(--rb-bg)',
           color: 'var(--rb-text)',
@@ -277,6 +303,8 @@ export default function App(): JSX.Element {
           activeNoteId={state.activeNoteId}
           windowMode={state.windowMode}
           theme={state.theme}
+          locked={locked}
+          maximized={maximized}
           onSwitchNote={switchNote}
           onAddNote={addNote}
           onImportNote={importNote}
@@ -286,6 +314,9 @@ export default function App(): JSX.Element {
           onToggleTheme={toggleTheme}
           onOpenSettings={() => setSettingsOpen(true)}
           onNewWindow={() => window.api.openNewWindow()}
+          onToggleLock={handleToggleLock}
+          onToggleMaximize={handleToggleMaximize}
+          onSaveAs={handleSaveAs}
           onMinimize={() => { persist(); window.api.minimize() }}
           onClose={() => { persist(); window.api.close() }}
         />

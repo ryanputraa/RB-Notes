@@ -11,9 +11,13 @@ export default function Editor({ note, theme, onContentChange }: Props): JSX.Ele
   const editorRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (editorRef.current) {
-      editorRef.current.innerHTML = note?.content ?? ''
-    }
+    if (!editorRef.current) return
+    editorRef.current.innerHTML = note?.content ?? ''
+    // Strip legacy contenteditable=false from .cb spans so they behave like
+    // regular selectable/deletable text. Old notes have this attribute baked in.
+    editorRef.current.querySelectorAll<HTMLElement>('.cb[contenteditable]').forEach(el => {
+      el.removeAttribute('contenteditable')
+    })
   }, [note?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleInput = useCallback((): void => {
@@ -43,6 +47,36 @@ export default function Editor({ note, theme, onContentChange }: Props): JSX.Ele
 
   // Clicking ☐ → ☑: wrap everything after it in the same block with <s>.
   // Clicking ☑ → ☐: unwrap the <s>.
+  // Only intercept copy when the selection contains a checkbox span.
+  // For all other content, let the browser handle copy natively — it preserves
+  // newlines, bold/italic in HTML clipboard, and rich formatting correctly.
+  // When checkboxes ARE present, we add the ☐/☑ unicode to the plain-text output.
+  const handleCopy = useCallback((e: React.ClipboardEvent<HTMLDivElement>): void => {
+    const sel = window.getSelection()
+    if (!sel || sel.isCollapsed) return
+    const range = sel.getRangeAt(0)
+    const fragment = range.cloneContents()
+
+    // No checkboxes? Let the browser copy natively.
+    if (!fragment.querySelector('.cb')) return
+
+    e.preventDefault()
+    const tmp = document.createElement('div')
+    tmp.appendChild(fragment)
+
+    // Walk DOM: preserve newlines at block boundaries, include .cb text content.
+    const BLOCKS = new Set(['DIV','P','H1','H2','H3','H4','H5','H6','PRE','LI','BLOCKQUOTE'])
+    const toText = (node: Node): string => {
+      if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? ''
+      const el = node as HTMLElement
+      const inner = Array.from(el.childNodes).map(toText).join('')
+      return BLOCKS.has(el.tagName) ? inner + '\n' : inner
+    }
+    const plain = toText(tmp).replace(/\n+$/, '')
+    e.clipboardData.setData('text/plain', plain)
+    e.clipboardData.setData('text/html', tmp.innerHTML)
+  }, [])
+
   const handleClick = useCallback((e: React.MouseEvent<HTMLDivElement>): void => {
     const target = e.target as HTMLElement
     if (!target.classList.contains('cb')) return
@@ -111,11 +145,48 @@ export default function Editor({ note, theme, onContentChange }: Props): JSX.Ele
         }
       }
 
-      // Enter inside code block — let browser handle, input will sync
       if (e.key === 'Enter' && !e.shiftKey) {
         const node = sel.focusNode
         const el = (node?.nodeType === Node.TEXT_NODE ? node.parentElement : node) as HTMLElement
+
+        // Enter inside code block — let browser handle, input will sync
         if (el?.closest?.('pre')) return
+
+        // Enter on a checklist line → new checklist line
+        const block = node ? getBlockElement(node, editorRef.current) : null
+        if (block?.querySelector('.cb')) {
+          e.preventDefault()
+          // If the line is empty (only has the cb + nbsp), break out of the list
+          const lineText = block.textContent?.replace(/[\u00A0\s☐☑]/g, '') ?? ''
+          if (!lineText) {
+            // Empty checklist line: replace with empty paragraph
+            const empty = document.createElement('div')
+            empty.innerHTML = '<br>'
+            block.replaceWith(empty)
+            const r = document.createRange()
+            r.setStart(empty, 0)
+            r.collapse(true)
+            sel.removeAllRanges()
+            sel.addRange(r)
+          } else {
+            // Non-empty line: insert new checklist line below
+            const newBlock = document.createElement('div')
+            const newCb = document.createElement('span')
+            newCb.className = 'cb'
+            newCb.textContent = '☐'
+            const space = document.createTextNode('\u00A0')
+            newBlock.appendChild(newCb)
+            newBlock.appendChild(space)
+            block.after(newBlock)
+            const r = document.createRange()
+            r.setStartAfter(space)
+            r.collapse(true)
+            sel.removeAllRanges()
+            sel.addRange(r)
+          }
+          onContentChange(editorRef.current.innerHTML)
+          return
+        }
       }
     },
     [onContentChange]
@@ -167,6 +238,7 @@ export default function Editor({ note, theme, onContentChange }: Props): JSX.Ele
         onInput={handleInput}
         onKeyDown={handleKeyDown}
         onPaste={handlePaste}
+        onCopy={handleCopy}
         onClick={handleClick}
         onDrop={(e) => e.preventDefault()}
       />
@@ -276,7 +348,6 @@ function insertTodo(container: HTMLElement, onContentChange: (html: string) => v
 
   const cb = document.createElement('span')
   cb.className = 'cb'
-  cb.contentEditable = 'false'
   cb.textContent = '☐'
 
   const space = document.createTextNode('\u00A0') // non-breaking space after symbol

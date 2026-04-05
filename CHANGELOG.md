@@ -1,19 +1,31 @@
 # Changelog
 
-## v0.1.1-alpha — 2026-04-05
+## v0.2.0-alpha — 2026-04-05
+
+### New Features
+
+**Editor**
+- **Auto checklist on Enter**: pressing Enter on a checklist line creates a new `☐` line. Press Enter on an empty checklist line to break out back to a paragraph.
+- **Checkbox copy as plain text**: copying a selection that includes `☐`/`☑` outputs the Unicode symbols in plain-text clipboard. Copy only intercepts when checkboxes are in the selection — all other content uses the browser's native copy (newlines and rich formatting preserved).
+- **Checkboxes fully selectable and deletable**: `contentEditable=false` removed from checkbox spans — they behave like regular text. Selection highlight covers them, backspace deletes them, copy/paste works naturally. Old notes are migrated on load.
+
+**Window**
+- **Lock position**: padlock icon in the titlebar freezes/unfreezes window movement. Active state lights up in accent color.
+- **Maximize / Restore**: button in the titlebar toggles `win.maximize()` / `win.unmaximize()`.
+- **Native Aero Snap**: removed `transparent: true` from BrowserWindow — transparent/layered windows bypass Windows snap. Window now uses a solid `backgroundColor` so Aero Snap (drag to screen edge, Win+Arrow keys, Snap Layouts) works natively.
+- **Show in Alt+Tab** (Settings → System, default on): makes the window appear in Alt+Tab and the taskbar switcher.
+- **Multi-window session restore**: all open windows are remembered on quit and restored on next launch, each at its exact position and size. Closing a window mid-session removes only that window's entry.
+- **Native color picker**: clicking a color swatch in Settings opens the Windows OS color dialog (floats freely outside the app window, full color wheel). Replaces the in-window `<input type="color">` that was clipped to the app bounds.
+
+**Notes**
+- **Save as…**: note dropdown → "Save as…" opens a native save dialog defaulting to `.txt`; also supports `.md` and all files.
 
 ### Fixes
-- **Checkboxes rebuilt from scratch**: ☐/☑ is now a purely inline symbol — no wrapper divs, no special line structure. Click the toolbar button to insert ☐ at the cursor (or selection start). Clicking ☐ toggles to ☑ and strikes through everything after it on the same line. Works anywhere in the note, delete/backspace works like any character.
-- **Paste color bleed**: strip ALL inline `style` attributes and `<font>` tags on paste. Pasted black text no longer overrides dark mode text color.
-
----
-
-## v0.1.0-alpha — 2026-04-05
-
-### Fixes
-- Rename/new note overlay no longer clips or overflows the window
-- System tray icon renders correctly (ICO converted to PNG in memory before passing to Tray)
-- Notes data path (`%AppData%\RB Notes\`) is now stable across installs and updates
+- **System tray overflow icon invisible**: two root causes fixed. (1) Stable GUID passed to `new Tray(icon, guid)` — Squirrel's versioned install paths changed the GUID on every update, causing Windows to hide the icon as "new" each time. (2) Tray icon now loads `assets/logo.ico` (multi-size ICO bundled in asar) directly — the overflow popup requests a different embedded size than the pinned tray slot, which a single-size resized PNG can't provide.
+- **Squirrel installer naming**: added `"productName": "RB Notes"` to `package.json` top-level. Without it, electron-builder falls back to the `name` field (`rb-notes`).
+- **Launch at startup on Squirrel**: startup registry entry now points to `Update.exe --processStart` instead of the versioned app exe (which changes path after every update).
+- **Paste color bleed**: strips ALL inline `style` attributes and `<font>` tags on paste.
+- **Rounded corners removed**: main window is now square-edged.
 
 ---
 
@@ -27,7 +39,6 @@ Initial alpha release.
 - Contenteditable rich text editor with headings (H1, H2), bold, italic, strikethrough, todo checkboxes, links
 - Markdown shortcuts as you type: `**bold**`, `*italic*`, ` ``` ` → code block, `- ` → bullet point
 - Paste strips inline font-size/font-family styles so pasted content respects your settings
-- Clicking anywhere on a todo row (right of the checkbox) focuses the text correctly
 
 **Notes**
 - Multiple notes with emoji icons — create, rename, switch, delete from the titlebar dropdown
@@ -36,32 +47,29 @@ Initial alpha release.
 - Auto-saves on a 700ms debounce as you type
 
 **Window**
-- Frameless, transparent, borderless window for Windows 11
+- Frameless window for Windows 11
 - Two modes: pin on top (always-on-top) or send behind all windows (ambient desktop)
-- Hides from taskbar and Alt+Tab in all modes by default
+- Hides from taskbar and Alt+Tab by default
 - Multiple windows — open as many as you want
 - Window position and size saved and restored between sessions
-- Default window width: 440px
 
 **System Tray**
 - Lives in the Windows notification area
-- Click to show/hide all windows; double-click to open
+- Click to show/hide; double-click to open
 - Right-click menu: Show/Hide Notes, New Window, Quit RB Notes
 - App keeps running when all windows are closed
 
-**Settings panel** (⚙ in titlebar)
-- Per-theme background and text color (dark and light configured separately)
+**Settings** (⚙ in titlebar)
+- Per-theme background and text color (dark and light)
 - Accent color (checkboxes, links, active states)
-- Font family: System (Inter/Segoe UI), Monospace (Consolas), Serif (Georgia) — shown in their actual fonts
-- Font size 12–18px with inline buttons; also Ctrl+Scroll anywhere
-- Inline font size control (−/+ buttons) in the toolbar next to word count
+- Font family: System, Mono, Serif
+- Font size 12–18px — inline buttons or Ctrl+Scroll
 - Window opacity slider (30–100%)
 - Launch at startup toggle
-- Delete notes on uninstall option (wipes `%AppData%\RB Notes\` on Squirrel uninstall)
+- Delete notes on uninstall option
 
 **Installer**
 - Squirrel installer: silent install, Start Menu + desktop shortcut, Add/Remove Programs entry
-- Installer: `RB Notes Setup 0.1.0-alpha.exe`
 - Data stored at `%AppData%\RB Notes\`
 
 ### Keyboard Shortcuts

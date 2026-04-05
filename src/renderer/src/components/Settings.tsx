@@ -55,7 +55,7 @@ export default function Settings({ settings, theme, onSave, onClose }: Props): J
 
   return (
     <div
-      className={`absolute inset-0 z-50 flex flex-col rounded-xl overflow-hidden`}
+      className={`absolute inset-0 z-50 flex flex-col overflow-hidden`}
       style={{
         background: isDark ? 'rgba(18,21,28,0.97)' : 'rgba(245,246,250,0.97)',
         animation: 'slideIn 0.14s ease',
@@ -183,6 +183,16 @@ export default function Settings({ settings, theme, onSave, onClose }: Props): J
           />
           <span className={`text-[13px] ${isDark ? 'text-white/65' : 'text-black/60'}`}>Launch at startup</span>
         </label>
+        <label className={`flex items-center gap-2.5 cursor-pointer mb-2.5 select-none`}>
+          <input
+            type="checkbox"
+            checked={draft.showInAltTab}
+            onChange={e => handleChange(['showInAltTab'], e.target.checked)}
+            className="todo-check"
+            style={{ marginTop: 0 }}
+          />
+          <span className={`text-[13px] ${isDark ? 'text-white/65' : 'text-black/60'}`}>Show in Alt+Tab</span>
+        </label>
         <label className={`flex items-start gap-2.5 cursor-pointer mb-3 select-none`}>
           <input
             type="checkbox"
@@ -223,16 +233,17 @@ function ColorSwatch({ color }: { color: string }): JSX.Element {
 }
 
 function ColorInput({ value, onChange }: { value: string; onChange: (v: string) => void }): JSX.Element {
+  const open = async (): Promise<void> => {
+    const picked = await window.api.pickColor(value)
+    if (picked) onChange(picked)
+  }
   return (
-    <div className="relative flex-shrink-0">
-      <input
-        type="color"
-        value={value}
-        onChange={e => onChange(e.target.value)}
-        className="w-[28px] h-[28px] rounded-md cursor-pointer border-0 p-0 bg-transparent"
-        style={{ appearance: 'none', WebkitAppearance: 'none' }}
-      />
-    </div>
+    <button
+      onClick={open}
+      title="Pick color"
+      className="w-[28px] h-[28px] rounded-md cursor-pointer border border-white/15 flex-shrink-0 hover:scale-110 transition-transform"
+      style={{ background: value }}
+    />
   )
 }
 
