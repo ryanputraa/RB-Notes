@@ -37,16 +37,8 @@ export default function Toolbar({ theme, wordCount, fontSize, onFontSizeChange }
       sel?.removeAllRanges()
       sel?.addRange(savedRange.current)
       document.execCommand('createLink', false, safeUrl)
-      // Make links open externally
-      document.querySelectorAll<HTMLAnchorElement>('.note-editor a').forEach((a) => {
-        if (!(a as HTMLAnchorElement & { _ext?: boolean })._ext) {
-          ;(a as HTMLAnchorElement & { _ext?: boolean })._ext = true
-          a.addEventListener('click', (e) => {
-            e.preventDefault()
-            window.api.openExternal(a.href)
-          })
-        }
-      })
+      // Clicks on links are handled by the editor, which opens them through
+      // the checked open-external path.
     }
     setLinkOpen(false)
     setLinkVal('')
