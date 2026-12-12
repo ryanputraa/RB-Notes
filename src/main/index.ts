@@ -1,8 +1,9 @@
-import { app, BrowserWindow, Menu, Tray, nativeImage, screen, type NativeImage } from 'electron'
+import { app, BrowserWindow, Menu, Tray, nativeImage, screen, shell, type NativeImage } from 'electron'
 import { join, dirname, basename } from 'path'
 import { spawn } from 'child_process'
 import { existsSync, readFileSync, writeFileSync, rmSync } from 'fs'
 import { registerIpcHandlers } from './ipc'
+import { safeExternalUrl } from '../../shared/safeUrl'
 
 // Ensure consistent app name in dev and prod (productName handles prod via electron-builder)
 app.setName('RB Notes')
@@ -206,6 +207,21 @@ export function createWindow(savedState?: WinStateEntry): void {
   })
 
   win.once('ready-to-show', () => win.show())
+
+  // The window only ever shows the app. A link that tries to open a new window
+  // or navigate this one goes to the default browser instead, and only if it
+  // is a web or mail link (see shared/safeUrl.ts).
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    const safe = safeExternalUrl(url)
+    if (safe) shell.openExternal(safe)
+    return { action: 'deny' }
+  })
+  win.webContents.on('will-navigate', (event, url) => {
+    if (url === win.webContents.getURL()) return
+    event.preventDefault()
+    const safe = safeExternalUrl(url)
+    if (safe) shell.openExternal(safe)
+  })
 
   if (process.env['ELECTRON_RENDERER_URL']) {
     win.loadURL(process.env['ELECTRON_RENDERER_URL'])

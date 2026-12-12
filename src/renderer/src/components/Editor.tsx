@@ -1,5 +1,6 @@
 import { useRef, useEffect, useCallback } from 'react'
 import type { Note, Theme } from '../lib/types'
+import { sanitizeHtml } from '../lib/sanitize'
 
 interface Props {
   note: Note | null
@@ -12,7 +13,7 @@ export default function Editor({ note, theme, onContentChange }: Props): JSX.Ele
 
   useEffect(() => {
     if (!editorRef.current) return
-    editorRef.current.innerHTML = note?.content ?? ''
+    editorRef.current.innerHTML = sanitizeHtml(note?.content ?? '')
     // Strip legacy contenteditable=false from .cb spans so they behave like
     // regular selectable/deletable text. Old notes have this attribute baked in.
     editorRef.current.querySelectorAll<HTMLElement>('.cb[contenteditable]').forEach(el => {
@@ -26,19 +27,15 @@ export default function Editor({ note, theme, onContentChange }: Props): JSX.Ele
     onContentChange(editorRef.current.innerHTML)
   }, [onContentChange])
 
-  // Strip ALL inline styles and font tags on paste — prevents color:black
-  // from web/Word overriding dark mode text color.
+  // Pasted HTML goes through the sanitizer: only plain formatting and web or
+  // mail links survive, so no scripts, event handlers or styles get in (styles
+  // would also let color:black from web/Word override dark mode text color).
   const handlePaste = useCallback((e: React.ClipboardEvent<HTMLDivElement>): void => {
     e.preventDefault()
     const html = e.clipboardData.getData('text/html')
     const text = e.clipboardData.getData('text/plain')
     if (html) {
-      const clean = html
-        .replace(/\s*style="[^"]*"/gi, '')
-        .replace(/\s*style='[^']*'/gi, '')
-        .replace(/<font[^>]*>/gi, '')
-        .replace(/<\/font>/gi, '')
-      document.execCommand('insertHTML', false, clean)
+      document.execCommand('insertHTML', false, sanitizeHtml(html))
     } else {
       document.execCommand('insertText', false, text)
     }
@@ -79,6 +76,14 @@ export default function Editor({ note, theme, onContentChange }: Props): JSX.Ele
 
   const handleClick = useCallback((e: React.MouseEvent<HTMLDivElement>): void => {
     const target = e.target as HTMLElement
+    // Links in a note open in the browser (main process checks the address).
+    const link = target.closest('a')
+    if (link && editorRef.current?.contains(link)) {
+      e.preventDefault()
+      const href = link.getAttribute('href')
+      if (href) window.api.openExternal(href)
+      return
+    }
     if (!target.classList.contains('cb')) return
 
     const isChecked = target.textContent === '☑'
