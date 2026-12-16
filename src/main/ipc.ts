@@ -2,6 +2,7 @@ import { ipcMain, shell, app, BrowserWindow, dialog } from 'electron'
 import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { join, dirname, basename } from 'path'
 import { createWindow } from './index'
+import { safeExternalUrl } from '../../shared/safeUrl'
 
 function getWin(): BrowserWindow | undefined {
   return BrowserWindow.getAllWindows()[0]
@@ -85,7 +86,10 @@ export function registerIpcHandlers(): void {
     } catch { return false }
   })
 
-  ipcMain.handle('open-external', (_, url: string) => shell.openExternal(url))
+  ipcMain.handle('open-external', (_, url: unknown) => {
+    const safe = safeExternalUrl(url)
+    if (safe) return shell.openExternal(safe)
+  })
 
   // Temporarily pin window to top during eyedropper, then restore
   let savedAlwaysOnTop = false
