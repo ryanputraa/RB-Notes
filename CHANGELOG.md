@@ -1,11 +1,11 @@
 # Changelog
 
-
 ## [Unreleased]
 
 ### Security
 - **Links only open in the browser** — links used to be passed straight to the system, so a `file:`, `smb:`, `ms-msdt:` or `search-ms:` link in a note could open files or run programs. Now only `http`, `https` and `mailto` links open, checked in the main process, and a link can no longer navigate the app window or open a new one.
 - **Pasted HTML is cleaned properly** — paste used to strip only `style` attributes and `<font>` tags, so event handlers, `<script>`, `<iframe>` and `javascript:` links got through. Pasted HTML and saved notes now go through an allowlist sanitizer that keeps plain formatting (bold, italic, headings, lists, quotes, code, tables, checkboxes) and safe links only.
+
 ## v0.2.0-alpha — 2026-04-05
 
 ### New Features
