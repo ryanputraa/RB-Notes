@@ -9,10 +9,11 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
+    "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit",
+    "test": "vitest run",
     "dist:win": "npm run build && electron-builder --win squirrel --publish never",
     "run:installer": "start \"\" \"dist\\squirrel-windows\\RB Notes Setup 0.2.0-alpha.exe\""
   },
-  "dependencies": {},
   "devDependencies": {
     "@electron-toolkit/tsconfig": "^1.0.1",
     "@types/node": "^20.11.5",
@@ -28,6 +29,7 @@
     "react-dom": "^18.2.0",
     "tailwindcss": "^3.4.1",
     "typescript": "^5.3.3",
-    "vite": "^5.0.12"
+    "vite": "^5.0.12",
+    "vitest": "^3.2.7"
   }
 }
